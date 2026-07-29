@@ -5,26 +5,11 @@ An example of Beam Constellation
 import asyncio
 from json import dumps, loads
 import websocket
-import requests
+import beam_utils
 import config
 
 CONFIG = config
 WS = websocket.WebSocket()
-
-
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
-
-def get_user_data():
-    ''' gets and returns the user information from beam '''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
 
 
 @asyncio.coroutine
@@ -49,7 +34,7 @@ def connect_constellation():
     for items in sub:
         # construct the payload
         payload = {'type': 'method', 'method': 'livesubscribe',
-                   'params': {'events': [items.format(id=get_user_data()['channel']['id'])]},
+                   'params': {'events': [items.format(id=beam_utils.get_channel_id())]},
                    'id': 0}
 
         # adds 1 to packetid
@@ -69,10 +54,4 @@ def run():
 
 
 if __name__ == '__main__':
-    LOOP = asyncio.get_event_loop()
-
-    try:
-        LOOP.run_until_complete(connect_constellation())
-        LOOP.run_until_complete(run())
-    finally:
-        LOOP.close()
+    beam_utils.run_coroutines(connect_constellation(), run())

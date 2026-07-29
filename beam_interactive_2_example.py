@@ -5,11 +5,10 @@ recieved data to the console
 
 import asyncio
 from json import dumps, loads
-from random import randint
 
-import requests
 import websocket
 
+import beam_utils
 import config
 
 # enables a detailed trace of what is happening when connecting
@@ -19,22 +18,9 @@ websocket.enableTrace(False)
 WS = websocket.WebSocket()
 CONFIG = config
 
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
-
 def get_endpoints():
     '''Gets the Interactive 2.0 server addresses'''
-    data = dict(client_id=config.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.INTERACTIVEHOSTS_URI)
-    return requests.get(url=url, data=data, headers=header).json()
-
-def _random_endpoint(endpoint):
-    rnd = randint(0, len(endpoint) - 1)
-    return endpoint[rnd]['address']
+    return beam_utils.api_get(CONFIG.INTERACTIVEHOSTS_URI)
 
 @asyncio.coroutine
 def message(msg):
@@ -46,7 +32,7 @@ def message(msg):
 def connect_interactive():
     '''Connects to a randomly selected interactive 2.0 server and authenticates'''
     # gets a random server endpoint
-    endpoint = _random_endpoint(get_endpoints())
+    endpoint = beam_utils.random_endpoint(get_endpoints())['address']
 
     # print to console that connecting to a server
     print('Connecting to {} Interactive 2.0 server...'.format(endpoint))
@@ -83,10 +69,4 @@ def recieve_interactive():
 
 
 if __name__ == '__main__':
-    LOOP = asyncio.get_event_loop()
-
-    try:
-        LOOP.run_until_complete(connect_interactive())
-        LOOP.run_until_complete(recieve_interactive())
-    finally:
-        LOOP.close()
+    beam_utils.run_coroutines(connect_interactive(), recieve_interactive())

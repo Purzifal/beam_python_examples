@@ -6,37 +6,16 @@ Based on old version of beam interactive example and updated
 
 import asyncio
 from math import isnan
-import requests
 from beam_interactive import start, proto
+import beam_utils
 import config
 
 CONFIG = config
 
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
-
-def userdata():
-    ''' gets and returns the user information from beam '''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
-
 
 def join_interactive(channel):
     '''Retrieve interactive connection information.'''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.INTERACIVE_URI).format(channel=channel)
-    return requests.get(url=url, data=data, headers=header).json()
+    return beam_utils.api_get(CONFIG.INTERACIVE_URI, channel=channel)
 
 
 def on_error(error):
@@ -64,7 +43,7 @@ def run():
     '''Run the interactive app.'''
 
     # Get the channel ID
-    channel_id = userdata()['channel']['id']
+    channel_id = beam_utils.get_channel_id()
 
     # Get Interactive connection information.
     data = join_interactive(channel_id)
@@ -98,9 +77,4 @@ def run():
 
 
 if __name__ == '__main__':
-    LOOP = asyncio.get_event_loop()
-
-    try:
-        LOOP.run_until_complete(run())
-    finally:
-        LOOP.close()
+    beam_utils.run_coroutines(run())

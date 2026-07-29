@@ -6,12 +6,10 @@ from datetime import datetime, timedelta
 import webbrowser
 import requests
 from requests_oauthlib import OAuth2Session
+import beam_utils
 import config
 
 CONFIG = config
-
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
 
 def generate_authorizationcode():
     ''' Generates the authorization code '''
@@ -44,7 +42,8 @@ def get_access_token():
 
     # gets the the Access and Refresh tokens and returns them
     # to be processed
-    responce = requests.post(url=_buildurl(CONFIG.AUTHTOKEN_URI), data=data, headers=header).json()
+    responce = requests.post(url=beam_utils.build_url(CONFIG.AUTHTOKEN_URI),
+                             data=data, headers=header).json()
     return responce
 
 def run():

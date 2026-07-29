@@ -6,43 +6,16 @@ If running on windows, run the command, chcp 65001
 
 import asyncio
 from json import dumps, loads
-from random import randint
-import requests
 import websocket
+import beam_utils
 import config
 
 CONFIG = config
 WS = websocket.WebSocket()
 
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
-
-def get_user_data():
-    ''' gets and returns the user information from beam '''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
-
 def get_chat_connections(cid):
     '''Gets the chat server information'''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.CHATSCID_URI.format(cid=cid))
-    return requests.get(url=url, data=data, headers=header).json()
-
-def random_chat_endpoint(endpoints):
-    '''rerurns a random chat server to connect to'''
-    rnd = randint(0, len(endpoints) - 1)
-    return endpoints[rnd]
+    return beam_utils.api_get(CONFIG.CHATSCID_URI, cid=cid)
 
 def message(msg, method):
     '''Sends a chat message.'''
@@ -68,9 +41,9 @@ def connect_chat():
     # Connect to random selected chat server
 
     #get user data and connection information
-    udata = get_user_data()
+    udata = beam_utils.get_user_data()
     chatinfo = get_chat_connections(udata['channel']['id'])
-    endpoint = random_chat_endpoint(chatinfo['endpoints'])
+    endpoint = beam_utils.random_endpoint(chatinfo['endpoints'])
 
     # print to console that connecting to a server
     print('connecting to {} ...'.format(endpoint))
@@ -102,10 +75,4 @@ def run():
 
 
 if __name__ == '__main__':
-    LOOP = asyncio.get_event_loop()
-
-    try:
-        LOOP.run_until_complete(connect_chat())
-        LOOP.run_until_complete(run())
-    finally:
-        LOOP.close()
+    beam_utils.run_coroutines(connect_chat(), run())
