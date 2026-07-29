@@ -64,4 +64,6 @@ def run():
     # prints the OAuth data to the console
     print(data)
 
-run()
+
+if __name__ == '__main__':
+    run()

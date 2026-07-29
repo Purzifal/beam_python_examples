@@ -27,3 +27,9 @@ NOTE: All these examples are very basic for their functions and is not ment to b
 # Run
 * **Windows:** python *filename*.py
 * **Raspberry Pi:** python3 *filename*.py
+
+# Tests
+Unit tests live in `tests/` and mock out all network, websocket and browser access.
+
+    pip install pytest pytest-cov
+    python -m pytest --cov --cov-report=term-missing
