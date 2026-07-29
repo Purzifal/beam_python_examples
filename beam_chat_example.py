@@ -13,6 +13,7 @@ import config
 
 CONFIG = config
 WS = websocket.WebSocket()
+TIMEOUT = 30
 
 def _buildurl(path):
     return CONFIG.BEAM_URI + path
@@ -26,7 +27,7 @@ def get_user_data():
               'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
     # Get the request and return the responce
     url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
+    return requests.get(url=url, data=data, headers=header, timeout=TIMEOUT).json()
 
 def get_chat_connections(cid):
     '''Gets the chat server information'''
@@ -37,12 +38,16 @@ def get_chat_connections(cid):
               'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
     # Get the request and return the responce
     url = _buildurl(CONFIG.CHATSCID_URI.format(cid=cid))
-    return requests.get(url=url, data=data, headers=header).json()
+    return requests.get(url=url, data=data, headers=header, timeout=TIMEOUT).json()
 
 def random_chat_endpoint(endpoints):
     '''rerurns a random chat server to connect to'''
-    rnd = randint(0, len(endpoints) - 1)
-    return endpoints[rnd]
+    # only keep encrypted endpoints so the auth key is never sent in clear text
+    secure = [endpoint for endpoint in endpoints if endpoint.startswith('wss://')]
+    if not secure:
+        raise ValueError('No encrypted (wss://) chat endpoint was returned')
+    rnd = randint(0, len(secure) - 1)
+    return secure[rnd]
 
 def message(msg, method):
     '''Sends a chat message.'''
@@ -66,6 +71,7 @@ def message(msg, method):
 def connect_chat():
     '''Connects to a randomly selected chat server and authenticates'''
     # Connect to random selected chat server
+    CONFIG.require('ACCESS_TOKEN', 'CLIENT_ID')
 
     #get user data and connection information
     udata = get_user_data()

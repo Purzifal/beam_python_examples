@@ -10,6 +10,7 @@ import config
 
 CONFIG = config
 WS = websocket.WebSocket()
+TIMEOUT = 30
 
 
 def _buildurl(path):
@@ -24,12 +25,13 @@ def get_user_data():
               'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
     # Get the request and return the responce
     url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
+    return requests.get(url=url, data=data, headers=header, timeout=TIMEOUT).json()
 
 
 @asyncio.coroutine
 def connect_constellation():
     '''connect to beam Constellation Server'''
+    CONFIG.require('ACCESS_TOKEN', 'CLIENT_ID')
 
     # Sets the header for the server connection
     header = ['authorization: Bearer {}'.format(CONFIG.ACCESS_TOKEN),
