@@ -5,44 +5,25 @@ If running on windows, run the command, chcp 65001
 '''
 
 import asyncio
-from json import dumps, loads
-from random import randint
-import requests
+import sys
 import websocket
+import beam_helpers
 import config
 
 CONFIG = config
 WS = websocket.WebSocket()
 
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
-
 def get_user_data():
     ''' gets and returns the user information from beam '''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
+    return beam_helpers.get_json(CONFIG.USERSCURRENT_URI)
 
 def get_chat_connections(cid):
     '''Gets the chat server information'''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.CHATSCID_URI.format(cid=cid))
-    return requests.get(url=url, data=data, headers=header).json()
+    return beam_helpers.get_json(CONFIG.CHATSCID_URI.format(cid=cid))
 
 def random_chat_endpoint(endpoints):
     '''rerurns a random chat server to connect to'''
-    rnd = randint(0, len(endpoints) - 1)
-    return endpoints[rnd]
+    return beam_helpers.random_entry(endpoints, 'chat endpoints')
 
 def message(msg, method):
     '''Sends a chat message.'''
@@ -60,7 +41,7 @@ def message(msg, method):
     CONFIG.PACKETID += 1
 
     # send the packet to the data
-    WS.send(dumps(packet))
+    beam_helpers.send_json(WS, packet)
 
 @asyncio.coroutine
 def connect_chat():
@@ -69,19 +50,20 @@ def connect_chat():
 
     #get user data and connection information
     udata = get_user_data()
-    chatinfo = get_chat_connections(udata['channel']['id'])
-    endpoint = random_chat_endpoint(chatinfo['endpoints'])
+    channel_id = beam_helpers.require(udata, 'channel', 'id')
+    chatinfo = get_chat_connections(channel_id)
+    endpoint = random_chat_endpoint(chatinfo.get('endpoints'))
 
     # print to console that connecting to a server
     print('connecting to {} ...'.format(endpoint))
 
     # connect to server
-    WS.connect(endpoint)
+    beam_helpers.connect(WS, endpoint)
 
     # create auth payload
-    payload = [udata['channel']['id'],
-               udata['channel']['userId'],
-               chatinfo['authkey']]
+    payload = [channel_id,
+               beam_helpers.require(udata, 'channel', 'userId'),
+               beam_helpers.require(chatinfo, 'authkey')]
 
     # send auth payload to the connected server
     message(payload, 'auth')
@@ -96,9 +78,11 @@ def run():
 
     # loop while connected
     while WS.connected:
-        print(loads(WS.recv()))
-    # close connection when not connected
-    WS.close()
+        event = beam_helpers.receive_json(WS)
+        # the server hung up
+        if event is None:
+            break
+        print(event)
 
 
 if __name__ == '__main__':
@@ -107,5 +91,9 @@ if __name__ == '__main__':
     try:
         LOOP.run_until_complete(connect_chat())
         LOOP.run_until_complete(run())
+    except beam_helpers.BeamError as ERROR:
+        sys.exit('chat example failed: {}'.format(ERROR))
     finally:
+        # always close the connection and the loop, even on failure
+        WS.close()
         LOOP.close()

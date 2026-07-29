@@ -5,43 +5,27 @@ Based on old version of beam interactive example and updated
 '''
 
 import asyncio
+import sys
 from math import isnan
-import requests
 from beam_interactive import start, proto
+import beam_helpers
 import config
 
 CONFIG = config
 
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
-
 def userdata():
     ''' gets and returns the user information from beam '''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
+    return beam_helpers.get_json(CONFIG.USERSCURRENT_URI)
 
 
 def join_interactive(channel):
     '''Retrieve interactive connection information.'''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.INTERACIVE_URI).format(channel=channel)
-    return requests.get(url=url, data=data, headers=header).json()
+    return beam_helpers.get_json(CONFIG.INTERACIVE_URI.format(channel=channel))
 
 
 def on_error(error):
     '''Handle error packets.'''
-    print('Oh no, there was an error!', error.message)
+    print('Oh no, there was an error!', error.message, file=sys.stderr)
 
 
 def on_report(report):
@@ -64,13 +48,19 @@ def run():
     '''Run the interactive app.'''
 
     # Get the channel ID
-    channel_id = userdata()['channel']['id']
+    channel_id = beam_helpers.require(userdata(), 'channel', 'id')
 
     # Get Interactive connection information.
     data = join_interactive(channel_id)
+    address = beam_helpers.require(data, 'address')
+    key = beam_helpers.require(data, 'key')
 
     # Initialize a connection with Interactive.
-    connection = yield from start(data['address'], channel_id, data['key'])
+    try:
+        connection = yield from start(address, channel_id, key)
+    except OSError as error:
+        raise beam_helpers.BeamError('could not connect to {}: {}'
+                                     .format(address, error)) from error
 
     # Handlers, to be called when Interactive packets are received.
     handlers = {
@@ -78,23 +68,26 @@ def run():
         proto.id.report: on_report
     }
 
-    # wait_message is a coroutine that will return True when it receives
-    # a complete packet from Interactive, or False if we got disconnected.
-    while (yield from connection.wait_message()):
+    try:
+        # wait_message is a coroutine that will return True when it receives
+        # a complete packet from Interactive, or False if we got disconnected.
+        while (yield from connection.wait_message()):
 
-        # Decode the Interactive packet.
-        decoded, _ = connection.get_packet()
-        packet_id = proto.id.get_packet_id(decoded)
+            # Decode the Interactive packet.
+            decoded, _ = connection.get_packet()
+            packet_id = proto.id.get_packet_id(decoded)
 
-        # Handle the packet with the proper handler, if its type is known.
-        if packet_id in handlers:
-            handlers[packet_id](decoded)
-        elif decoded is None:
-            print('Unknown bytes were received. Uh oh!', packet_id)
-        else:
-            print('We got packet {} but didn\'t handle it!'.format(packet_id))
-
-    connection.close()
+            # Handle the packet with the proper handler, if its type is known.
+            if packet_id in handlers:
+                handlers[packet_id](decoded)
+            elif decoded is None:
+                print('Unknown bytes were received. Uh oh!', packet_id, file=sys.stderr)
+            else:
+                print('We got packet {} but didn\'t handle it!'.format(packet_id),
+                      file=sys.stderr)
+    finally:
+        # close the connection whatever happened in the loop above
+        connection.close()
 
 
 if __name__ == '__main__':
@@ -102,5 +95,7 @@ if __name__ == '__main__':
 
     try:
         LOOP.run_until_complete(run())
+    except beam_helpers.BeamError as ERROR:
+        sys.exit('interactive 1 example failed: {}'.format(ERROR))
     finally:
         LOOP.close()
