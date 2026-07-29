@@ -2,9 +2,18 @@
 Examples on how to do stuff with Beam in python
 
 # Config
-you will need edit the config.py with your own information
-* OAuth access token 
-* Client ID
+Credentials are read from environment variables so they are never stored in the
+repository. Set these before running an example:
+
+* `BEAM_ACCESS_TOKEN` - OAuth access token
+* `BEAM_CLIENT_ID` - Client ID
+* `BEAM_REDIRECT_URI` - optional, defaults to `https://auth.example.com`
+* `BEAM_GAME_ID` - optional, only used by the interactive 2.0 example
+
+* **Windows:** `set BEAM_ACCESS_TOKEN=your-token`
+* **Raspberry Pi:** `export BEAM_ACCESS_TOKEN='your-token'`
+
+Do not paste your token or client ID into `config.py`, they would get committed.
 
 # Examples
 There are examples that cover certain aspects of the services offered by beam.pro. These are:-

@@ -11,6 +11,7 @@ from beam_interactive import start, proto
 import config
 
 CONFIG = config
+TIMEOUT = 30
 
 def _buildurl(path):
     return CONFIG.BEAM_URI + path
@@ -24,7 +25,7 @@ def userdata():
               'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
     # Get the request and return the responce
     url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
+    return requests.get(url=url, data=data, headers=header, timeout=TIMEOUT).json()
 
 
 def join_interactive(channel):
@@ -36,7 +37,7 @@ def join_interactive(channel):
               'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
     # Get the request and return the responce
     url = _buildurl(CONFIG.INTERACIVE_URI).format(channel=channel)
-    return requests.get(url=url, data=data, headers=header).json()
+    return requests.get(url=url, data=data, headers=header, timeout=TIMEOUT).json()
 
 
 def on_error(error):
@@ -62,6 +63,7 @@ def on_report(report):
 @asyncio.coroutine
 def run():
     '''Run the interactive app.'''
+    CONFIG.require('ACCESS_TOKEN', 'CLIENT_ID')
 
     # Get the channel ID
     channel_id = userdata()['channel']['id']

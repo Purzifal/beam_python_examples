@@ -18,23 +18,29 @@ websocket.enableTrace(False)
 # Creates the websocket Object
 WS = websocket.WebSocket()
 CONFIG = config
+TIMEOUT = 30
 
 def _buildurl(path):
     return CONFIG.BEAM_URI + path
 
 def get_endpoints():
     '''Gets the Interactive 2.0 server addresses'''
-    data = dict(client_id=config.CLIENT_ID)
+    data = dict(client_id=CONFIG.CLIENT_ID)
     # Creates the header for the request
     header = {'Media-Type': 'application/json',
               'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
     # Get the request and return the responce
     url = _buildurl(CONFIG.INTERACTIVEHOSTS_URI)
-    return requests.get(url=url, data=data, headers=header).json()
+    return requests.get(url=url, data=data, headers=header, timeout=TIMEOUT).json()
 
 def _random_endpoint(endpoint):
-    rnd = randint(0, len(endpoint) - 1)
-    return endpoint[rnd]['address']
+    # only keep encrypted endpoints so the access token is never sent in
+    # clear text
+    secure = [host for host in endpoint if host['address'].startswith('wss://')]
+    if not secure:
+        raise ValueError('No encrypted (wss://) interactive endpoint was returned')
+    rnd = randint(0, len(secure) - 1)
+    return secure[rnd]['address']
 
 @asyncio.coroutine
 def message(msg):
@@ -45,6 +51,7 @@ def message(msg):
 @asyncio.coroutine
 def connect_interactive():
     '''Connects to a randomly selected interactive 2.0 server and authenticates'''
+    CONFIG.require('ACCESS_TOKEN', 'CLIENT_ID')
     # gets a random server endpoint
     endpoint = _random_endpoint(get_endpoints())
 
