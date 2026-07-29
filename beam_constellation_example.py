@@ -3,44 +3,40 @@ An example of Beam Constellation
 '''
 
 import asyncio
-from json import dumps, loads
+import sys
 import websocket
-import requests
+import beam_helpers
 import config
 
 CONFIG = config
 WS = websocket.WebSocket()
 
 
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
-
 def get_user_data():
     ''' gets and returns the user information from beam '''
-    # Create Data for request
-    data = dict(client_id=CONFIG.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.USERSCURRENT_URI)
-    return requests.get(url=url, data=data, headers=header).json()
+    return beam_helpers.get_json(CONFIG.USERSCURRENT_URI)
 
 
 @asyncio.coroutine
 def connect_constellation():
     '''connect to beam Constellation Server'''
 
+    # Fail early if config.py has not been filled in
+    beam_helpers.check_config('ACCESS_TOKEN', 'CLIENT_ID')
+
     # Sets the header for the server connection
     header = ['authorization: Bearer {}'.format(CONFIG.ACCESS_TOKEN),
               'x-is-bot: True']
 
     # Connect to beam Constellation server with header
-    WS.connect('wss://constellation.beam.pro/', header=header)
+    beam_helpers.connect(WS, 'wss://constellation.beam.pro/', header=header)
 
     # Setup the subscruption events that you would like info on
     sub = ['channel:{id}:hosted', 'channel:{id}:followed', 'channel:{id}:subscribed',
            'channel:{id}:resubscribed']
+
+    # the channel to subscribe for, looked up once
+    channel_id = beam_helpers.require(get_user_data(), 'channel', 'id')
 
     # packet ID counter
     packetid = 0
@@ -49,13 +45,13 @@ def connect_constellation():
     for items in sub:
         # construct the payload
         payload = {'type': 'method', 'method': 'livesubscribe',
-                   'params': {'events': [items.format(id=get_user_data()['channel']['id'])]},
-                   'id': 0}
+                   'params': {'events': [items.format(id=channel_id)]},
+                   'id': packetid}
 
         # adds 1 to packetid
         packetid += 1
         # Send the payload
-        WS.send(dumps(payload))
+        beam_helpers.send_json(WS, payload)
 
 @asyncio.coroutine
 def run():
@@ -63,9 +59,11 @@ def run():
 
     # loop while connected
     while WS.connected:
-        print(loads(WS.recv()))
-    # close connection when not connected
-    WS.close()
+        event = beam_helpers.receive_json(WS)
+        # the server hung up
+        if event is None:
+            break
+        print(event)
 
 
 if __name__ == '__main__':
@@ -74,5 +72,9 @@ if __name__ == '__main__':
     try:
         LOOP.run_until_complete(connect_constellation())
         LOOP.run_until_complete(run())
+    except beam_helpers.BeamError as ERROR:
+        sys.exit('constellation example failed: {}'.format(ERROR))
     finally:
+        # always close the connection and the loop, even on failure
+        WS.close()
         LOOP.close()

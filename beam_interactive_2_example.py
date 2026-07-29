@@ -4,12 +4,11 @@ recieved data to the console
 '''
 
 import asyncio
-from json import dumps, loads
-from random import randint
+import sys
 
-import requests
 import websocket
 
+import beam_helpers
 import config
 
 # enables a detailed trace of what is happening when connecting
@@ -19,28 +18,19 @@ websocket.enableTrace(False)
 WS = websocket.WebSocket()
 CONFIG = config
 
-def _buildurl(path):
-    return CONFIG.BEAM_URI + path
-
 def get_endpoints():
     '''Gets the Interactive 2.0 server addresses'''
-    data = dict(client_id=config.CLIENT_ID)
-    # Creates the header for the request
-    header = {'Media-Type': 'application/json',
-              'Authorization': 'Bearer ' + CONFIG.ACCESS_TOKEN}
-    # Get the request and return the responce
-    url = _buildurl(CONFIG.INTERACTIVEHOSTS_URI)
-    return requests.get(url=url, data=data, headers=header).json()
+    return beam_helpers.get_json(CONFIG.INTERACTIVEHOSTS_URI)
 
 def _random_endpoint(endpoint):
-    rnd = randint(0, len(endpoint) - 1)
-    return endpoint[rnd]['address']
+    return beam_helpers.require(
+        beam_helpers.random_entry(endpoint, 'interactive 2.0 hosts'), 'address')
 
 @asyncio.coroutine
 def message(msg):
     '''Sends a message to the interactive 2.0 server.'''
     # send the packet to the data
-    WS.send(dumps(msg))
+    beam_helpers.send_json(WS, msg)
 
 @asyncio.coroutine
 def connect_interactive():
@@ -56,7 +46,7 @@ def connect_interactive():
               'X-Interactive-Version: {}'.format(CONFIG.GAME_ID),
               'X-Protocol-Version: 2.0']
     # connect to server
-    WS.connect(endpoint, header=header)
+    beam_helpers.connect(WS, endpoint, header=header)
 
 
 @asyncio.coroutine
@@ -77,9 +67,11 @@ def recieve_interactive():
     while WS.connected:
         # This can be change to however you wich to handle
         # the interactive events
-        print(loads(WS.recv()))
-    # close connection when disconnecting
-    WS.close()
+        event = beam_helpers.receive_json(WS)
+        # the server hung up
+        if event is None:
+            break
+        print(event)
 
 
 if __name__ == '__main__':
@@ -88,5 +80,9 @@ if __name__ == '__main__':
     try:
         LOOP.run_until_complete(connect_interactive())
         LOOP.run_until_complete(recieve_interactive())
+    except beam_helpers.BeamError as ERROR:
+        sys.exit('interactive 2.0 example failed: {}'.format(ERROR))
     finally:
+        # always close the connection and the loop, even on failure
+        WS.close()
         LOOP.close()
