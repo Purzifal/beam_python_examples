@@ -1,0 +1,11 @@
+[run]
+source = .
+omit =
+    setup.py
+    tests/*
+
+[report]
+exclude_lines =
+    pragma: no cover
+    if __name__ == '__main__':
+show_missing = True
